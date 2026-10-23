@@ -269,7 +269,9 @@ ndk::ScopedAStatus Power::createHintSessionWithConfig(
         return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
     }
     auto out = createHintSession(tgid, uid, threadIds, durationNanos, _aidl_return);
-    static_cast<PowerHintSessionImpl*>(_aidl_return->get())->getSessionConfig(config);
+    if (out.isOk()) {
+        static_cast<PowerHintSessionImpl*>(_aidl_return->get())->getSessionConfig(config);
+    }
     return out;
 }
 

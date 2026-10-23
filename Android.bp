@@ -30,6 +30,9 @@ cc_binary {
     }) + select(soong_config_variable("qtipower", "set_interactive_ext_lib"), {
         any @ lib: ["-DSET_INTERACTIVE_EXT"],
         default: [],
+    }) + select(soong_config_variable("qtipower", "adpf"), {
+        false: ["-DNO_ADPF"],
+        default: [],
     }) + select(soong_config_variable("qtipower", "tap_to_wake_node"), {
         any @ node: ["-DTAP_TO_WAKE_NODE=\"" + node + "\""],
         default: [],

@@ -45,6 +45,14 @@
 #define CPU_MAX_DURATION_MS 60000
 static const char* pkg = "QTI PowerHAL";
 
+#ifdef NO_ADPF
+// The perf HAL of this target has neither the Picard hints the sessions send nor the headroom
+// feedback, so both are reported unsupported instead of accepted and failing on every call.
+static constexpr bool kAdpf = false;
+#else
+static constexpr bool kAdpf = true;
+#endif
+
 #include "Power.h"
 #include "PowerHintSession.h"
 #include "utils.h"
@@ -200,6 +208,9 @@ ndk::ScopedAStatus Power::isBoostSupported(Boost type, bool* _aidl_return) {
 ndk::ScopedAStatus Power::getCpuHeadroom(const CpuHeadroomParams& cpuHeadroomParams,
                                          CpuHeadroomResult* cpuHeadroomResult) {
     LOG(INFO) << "Power getCpuHeadroom";
+    if (!kAdpf) {
+        return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+    }
     int durationMillis = cpuHeadroomParams.calculationWindowMillis;
     if (durationMillis > CPU_MAX_DURATION_MS) {
         return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
@@ -221,6 +232,9 @@ ndk::ScopedAStatus Power::getCpuHeadroom(const CpuHeadroomParams& cpuHeadroomPar
 ndk::ScopedAStatus Power::getGpuHeadroom(const GpuHeadroomParams& gpuHeadroomParams,
                                          GpuHeadroomResult* gpuHeadroomResult) {
     LOG(INFO) << "Power getGpuHeadroom";
+    if (!kAdpf) {
+        return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+    }
     int calculationType = -1;
     if (gpuHeadroomParams.calculationType == GpuHeadroomParams::CalculationType::MIN) {
         calculationType = GPU_HEADROOM_MIN;
@@ -252,6 +266,10 @@ ndk::ScopedAStatus Power::createHintSession(int32_t tgid, int32_t uid,
                                             int64_t durationNanos,
                                             std::shared_ptr<IPowerHintSession>* _aidl_return) {
     LOG(INFO) << "Power createHintSession";
+    if (!kAdpf) {
+        *_aidl_return = nullptr;
+        return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+    }
     if (threadIds.size() == 0) {
         LOG(ERROR) << "Error: threadIds.size() shouldn't be " << threadIds.size();
         *_aidl_return = nullptr;
@@ -276,6 +294,9 @@ ndk::ScopedAStatus Power::createHintSessionWithConfig(
 }
 
 ndk::ScopedAStatus Power::getSessionChannel(int32_t, int32_t, ChannelConfig* _aidl_return) {
+    if (!kAdpf) {
+        return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+    }
     static AidlMessageQueue<ChannelMessage, SynchronizedReadWrite> stubQueue{20, true};
     static std::thread stubThread([&] {
         ChannelMessage data;
@@ -297,6 +318,9 @@ ndk::ScopedAStatus Power::closeSessionChannel(int32_t, int32_t) {
 
 ndk::ScopedAStatus Power::getHintSessionPreferredRate(int64_t* outNanoseconds) {
     LOG(INFO) << "Power getHintSessionPreferredRate";
+    if (!kAdpf) {
+        return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+    }
     *outNanoseconds = getSessionPreferredRate();
     return ndk::ScopedAStatus::ok();
 }
@@ -313,12 +337,12 @@ int64_t bitsForEnum() {
  * https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/power/aidl/android/hardware/power
  */
 ndk::ScopedAStatus Power::getSupportInfo(SupportInfo* _aidl_return) {
-    static SupportInfo supportInfo = {.usesSessions = true,
+    static SupportInfo supportInfo = {.usesSessions = kAdpf,
                                       .modes = 0b10001100,
                                       .boosts = 0b0,
-                                      .sessionHints = 0b1100001111,
-                                      .sessionModes = 0b0011,
-                                      .sessionTags = 0b001111,
+                                      .sessionHints = kAdpf ? 0b1100001111 : 0,
+                                      .sessionModes = kAdpf ? 0b0011 : 0,
+                                      .sessionTags = kAdpf ? 0b001111 : 0,
                                       .compositionData =
                                               {
                                                       .isSupported = false,
@@ -327,8 +351,8 @@ ndk::ScopedAStatus Power::getSupportInfo(SupportInfo* _aidl_return) {
                                                       .alwaysBatch = false,
                                               },
                                       .headroom = {
-                                              .isCpuSupported = true,
-                                              .isGpuSupported = true,
+                                              .isCpuSupported = kAdpf,
+                                              .isGpuSupported = kAdpf,
                                               .cpuMinIntervalMillis = 1000,
                                               .gpuMinIntervalMillis = 1000,
                                               .cpuMinCalculationWindowMillis = 50,
